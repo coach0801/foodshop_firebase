@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Funciones de ayuda
+    function isSignedIn() { return request.auth != null; }
+    
+    // Verifica si el usuario es el administrador global
+    // Puedes definir admins por UID o por un documento en una colección 'admins'
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/superadmins/$(request.auth.uid)) ||
+        request.auth.token.email == "admin@streetvendorhub.com"
+      );
+    }
+
+    // Verifica si el usuario es el dueño del vendedor (empresa)
+    function isVendorOwner(vendorId) {
+      return isSignedIn() && (
+        isAdmin() || 
+        get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid
+      );
+    }
+
+    match /vendors/{vendorId} {
+      // Los clientes pueden ver los perfiles de los vendedores
+      allow read: if true;
+      
+      // Solo el dueño o el admin pueden crear o editar el perfil del vendedor
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isVendorOwner(vendorId);
+      allow delete: if isAdmin();
+
+      match /branches/{branchId} {
+        // Las sucursales son públicas para lectura
+        allow read: if true;
+        // Solo el dueño del vendedor puede gestionar sucursales
+        allow write: if isVendorOwner(vendorId);
+
+        match /menuItems/{menuItemId} {
+          // El menú es público
+          allow read: if true;
+          // Solo el dueño puede gestionar productos
+          allow write: if isVendorOwner(vendorId);
+        }
+      }
+    }
+    
+    // Colección para definir administradores
+    match /superadmins/{adminId} {
+      allow read: if isSignedIn();
+      allow write: if false; // Solo se gestiona manualmente o vía consola
+    }
+  }
+}
