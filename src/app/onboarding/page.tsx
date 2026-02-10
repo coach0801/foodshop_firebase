@@ -61,7 +61,20 @@ export default function OnboardingPage() {
         name: 'Sucursal Principal',
         address: formData.location,
         phone: formData.phone,
-        isOpen: true
+        isOpen: true,
+        createdAt: Date.now()
+      });
+
+      // Crear billetera del vendedor
+      const walletRef = doc(firestore, 'wallets', vendorId);
+      await setDoc(walletRef, {
+        id: vendorId,
+        vendorId: vendorId,
+        ownerId: user.uid,
+        balance: 0,
+        totalEarned: 0,
+        totalWithdrawn: 0,
+        updatedAt: Date.now()
       });
 
       toast({

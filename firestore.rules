@@ -45,6 +45,61 @@ service cloud.firestore {
       }
     }
     
+    // ============ ORDERS ============
+    // Clientes anónimos pueden crear órdenes; el vendedor puede leer y actualizar estado
+    match /orders/{orderId} {
+      allow create: if true
+        && request.resource.data.vendorId is string
+        && request.resource.data.branchId is string
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.status == 'pending'
+        && request.resource.data.total is number
+        && request.resource.data.total > 0;
+
+      // El vendedor puede leer sus órdenes; el cliente puede leer por ID directo
+      allow read: if true;
+
+      // Solo el dueño del vendedor puede actualizar el estado de la orden
+      allow update: if isVendorOwner(resource.data.vendorId)
+        && request.resource.data.vendorId == resource.data.vendorId
+        && request.resource.data.branchId == resource.data.branchId;
+
+      allow delete: if isAdmin();
+    }
+
+    // ============ TRANSACTIONS ============
+    // Solo lectura para el vendedor; escritura solo desde servidor (Admin SDK)
+    match /transactions/{transactionId} {
+      allow read: if isSignedIn()
+        && (isAdmin() || isVendorOwner(resource.data.vendorId));
+      allow write: if false; // Solo el servidor (Admin SDK) puede escribir
+    }
+
+    // ============ WALLETS ============
+    // Solo lectura para el dueño; escritura solo desde servidor (Admin SDK)
+    match /wallets/{walletId} {
+      allow read: if isSignedIn()
+        && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow write: if false; // Solo el servidor (Admin SDK) puede modificar saldos
+    }
+
+    // ============ WITHDRAWAL REQUESTS ============
+    // El dueño puede crear y leer; admin puede actualizar estado
+    match /withdrawalRequests/{requestId} {
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.status == 'pending';
+
+      allow read: if isSignedIn()
+        && (isAdmin() || resource.data.ownerId == request.auth.uid);
+
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
     // Colección para definir administradores
     match /superadmins/{adminId} {
       allow read: if isSignedIn();

@@ -1,25 +1,29 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Navbar } from '@/components/navbar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, limit } from 'firebase/firestore';
+import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, query, where, limit, orderBy, doc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { 
-  Store, 
-  MapPin, 
-  Plus, 
-  TrendingUp, 
+import {
+  Store,
+  MapPin,
+  Plus,
+  TrendingUp,
   Settings,
   ChevronRight,
   LayoutGrid,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  Wallet,
+  ClipboardList
 } from 'lucide-react';
 import Link from 'next/link';
+import { QRCodeGenerator } from '@/components/qr-code-generator';
+import type { Order, Wallet as WalletType } from '@/lib/types';
 
 export default function VendorDashboard() {
   const router = useRouter();
@@ -43,6 +47,39 @@ export default function VendorDashboard() {
 
   const { data: branches, isLoading: isBranchesLoading } = useCollection(branchesQuery);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+
+  // Real-time orders for selected branch
+  const ordersQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedVendorId || !selectedBranchId) return null;
+    return query(
+      collection(firestore, 'orders'),
+      where('vendorId', '==', selectedVendorId),
+      where('branchId', '==', selectedBranchId),
+      orderBy('createdAt', 'desc'),
+      limit(100)
+    );
+  }, [firestore, selectedVendorId, selectedBranchId]);
+  const { data: orders } = useCollection<Order>(ordersQuery);
+
+  // Wallet balance
+  const walletRef = useMemoFirebase(() => {
+    if (!firestore || !selectedVendorId) return null;
+    return doc(firestore, 'wallets', selectedVendorId);
+  }, [firestore, selectedVendorId]);
+  const { data: wallet } = useDoc<WalletType>(walletRef);
+
+  // Compute stats from real data
+  const stats = useMemo(() => {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+    const todaysOrders = (orders || []).filter(o => o.createdAt >= todayStart && o.status !== 'cancelled');
+    const todaySales = todaysOrders.reduce((sum, o) => sum + (o.status !== 'pending' ? o.subtotal : 0), 0);
+    const activeOrders = (orders || []).filter(o => ['paid', 'preparing', 'ready'].includes(o.status)).length;
+
+    return { todaySales, activeOrders };
+  }, [orders]);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -170,14 +207,18 @@ export default function VendorDashboard() {
                     </div>
                   </CardHeader>
                   <CardContent className="p-8 md:p-10">
-                    <div className="grid sm:grid-cols-3 gap-6">
+                    <div className="grid sm:grid-cols-4 gap-6">
                       <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100 flex flex-col justify-center">
                         <div className="text-slate-500 text-[10px] uppercase font-black tracking-widest mb-1">Ventas Hoy</div>
-                        <div className="text-3xl font-black text-slate-900">$0.00</div>
+                        <div className="text-3xl font-black text-slate-900">Q{stats.todaySales.toFixed(2)}</div>
                       </div>
                       <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100 flex flex-col justify-center">
                         <div className="text-slate-500 text-[10px] uppercase font-black tracking-widest mb-1">Órdenes Activas</div>
-                        <div className="text-3xl font-black text-primary">0</div>
+                        <div className="text-3xl font-black text-primary">{stats.activeOrders}</div>
+                      </div>
+                      <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100 flex flex-col justify-center">
+                        <div className="text-slate-500 text-[10px] uppercase font-black tracking-widest mb-1">Billetera</div>
+                        <div className="text-3xl font-black text-green-600">Q{(wallet?.balance || 0).toFixed(2)}</div>
                       </div>
                       <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100 flex flex-col justify-center">
                         <div className="text-slate-500 text-[10px] uppercase font-black tracking-widest mb-1">Estado</div>
@@ -199,18 +240,28 @@ export default function VendorDashboard() {
                     </CardHeader>
                     <CardContent className="space-y-3 px-6 pb-8">
                       <Button variant="outline" className="w-full justify-between h-14 rounded-2xl border-slate-100 font-bold group" asChild>
+                        <Link href="/dashboard/orders">
+                          <span className="flex items-center gap-2">
+                            <ClipboardList className="h-5 w-5 text-primary" /> Ver Órdenes
+                          </span>
+                          <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-primary transition-colors" />
+                        </Link>
+                      </Button>
+                      <Button variant="outline" className="w-full justify-between h-14 rounded-2xl border-slate-100 font-bold group" asChild>
+                        <Link href="/dashboard/wallet">
+                          <span className="flex items-center gap-2">
+                            <Wallet className="h-5 w-5 text-primary" /> Mi Billetera
+                          </span>
+                          <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-primary transition-colors" />
+                        </Link>
+                      </Button>
+                      <Button variant="outline" className="w-full justify-between h-14 rounded-2xl border-slate-100 font-bold group" asChild>
                         <Link href="/dashboard/reviews">
                           <span className="flex items-center gap-2">
                             <TrendingUp className="h-5 w-5 text-primary" /> Analizar Opiniones
                           </span>
                           <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-primary transition-colors" />
                         </Link>
-                      </Button>
-                      <Button variant="outline" className="w-full justify-between h-14 rounded-2xl border-slate-100 font-bold group">
-                        <span className="flex items-center gap-2">
-                          <Settings className="h-5 w-5 text-primary" /> Horarios de Atención
-                        </span>
-                        <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-primary transition-colors" />
                       </Button>
                     </CardContent>
                   </Card>
@@ -223,12 +274,26 @@ export default function VendorDashboard() {
                       <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed">
                         Genera el código QR para <b>{currentBranch.name}</b>. Al escanearlo, tus clientes verán el menú exclusivo de esta ubicación.
                       </p>
-                      <Button className="w-full bg-accent hover:bg-accent/90 text-white font-black rounded-2xl h-14 shadow-lg shadow-accent/20 text-lg uppercase tracking-tight">
-                        Descargar PDF para Mesa
+                      <Button
+                        className="w-full bg-accent hover:bg-accent/90 text-white font-black rounded-2xl h-14 shadow-lg shadow-accent/20 text-lg uppercase tracking-tight"
+                        onClick={() => setQrDialogOpen(true)}
+                      >
+                        Generar Códigos QR
                       </Button>
                     </CardContent>
                   </Card>
                 </div>
+
+                {selectedVendorId && currentBranch && (
+                  <QRCodeGenerator
+                    open={qrDialogOpen}
+                    onOpenChange={setQrDialogOpen}
+                    vendorId={selectedVendorId}
+                    branchId={currentBranch.id}
+                    branchName={currentBranch.name}
+                    vendorName={currentVendor?.name || ''}
+                  />
+                )}
               </>
             ) : (
               <div className="h-full flex items-center justify-center p-12 bg-white rounded-[3rem] border-2 border-dashed">
