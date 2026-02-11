@@ -35,7 +35,7 @@ export default function Home() {
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button size="lg" className="bg-primary hover:bg-primary/90 text-white text-xl h-16 px-10 rounded-2xl shadow-xl font-black" asChild>
-                  <Link href="/vendors/1">VER MENÚ DE EJEMPLO</Link>
+                  <Link href="/vendors">VER VENDEDORES</Link>
                 </Button>
                 <Button size="lg" variant="outline" className="bg-white/10 backdrop-blur-md border-white/30 text-white hover:bg-white/20 text-xl h-16 px-10 rounded-2xl font-bold" asChild>
                   <Link href="/vendors">EXPLORAR MAPA</Link>

@@ -1,4 +1,4 @@
-'use server';
+// 'use server'; // Disabled for static export
 
 /**
  * @fileOverview This file contains a Genkit flow for generating summaries of customer reviews.

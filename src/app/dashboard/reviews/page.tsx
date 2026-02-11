@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Sparkles, MessageSquare, Star, Loader2 } from 'lucide-react';
-import { generateReviewSummary } from '@/ai/flows/generate-review-summaries';
+// import { generateReviewSummary } from '@/ai/flows/generate-review-summaries';
 import { useToast } from '@/hooks/use-toast';
 
 const DUMMY_REVIEWS = [
@@ -32,7 +32,8 @@ export default function ReviewSummaryPage() {
 
     setIsLoading(true);
     try {
-      const result = await generateReviewSummary({ reviews });
+      // AI review summary temporarily disabled for static export
+      const result = { summary: 'Función de resumen AI no disponible en esta versión.' };
       setSummary(result.summary);
       toast({ title: "Summary Generated", description: "AI has successfully analyzed your reviews." });
     } catch (error) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -23,9 +23,10 @@ const STATUS_CONFIG: Record<OrderStatus, { label: string; icon: React.ReactNode;
   cancelled: { label: 'Cancelada', icon: <Clock className="h-6 w-6" />, color: 'bg-red-100 text-red-700', description: 'Esta orden fue cancelada.' },
 };
 
-function OrderContent({ id }: { id: string }) {
+function OrderContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const id = searchParams.get('id');
   const shouldPay = searchParams.get('pay') === 'true';
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -42,12 +43,23 @@ function OrderContent({ id }: { id: string }) {
   const handlePaymentSuccess = async () => {
     setPaymentSuccess(true);
     toast({ title: "¡Pago exitoso!", description: "Tu orden ha sido confirmada." });
-    router.replace(`/order/${id}`);
+    router.replace(`/order?id=${id}`);
   };
 
   const handlePaymentError = (message: string) => {
     toast({ variant: "destructive", title: "Error en el pago", description: message });
   };
+
+  if (!id) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 text-center px-4">
+        <h2 className="text-2xl font-black mb-4">Orden no encontrada</h2>
+        <Button asChild className="rounded-xl">
+          <Link href="/">Ir al Inicio</Link>
+        </Button>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -83,7 +95,6 @@ function OrderContent({ id }: { id: string }) {
       </div>
 
       <main className="container mx-auto px-4 py-6 max-w-lg">
-        {/* Payment Form */}
         {showPaymentForm && (
           <Card className="border-none shadow-xl rounded-3xl overflow-hidden mb-6">
             <CardContent className="pt-6 pb-6">
@@ -110,7 +121,6 @@ function OrderContent({ id }: { id: string }) {
           </Card>
         )}
 
-        {/* Status (show when not paying or after payment) */}
         {(!showPaymentForm || paymentSuccess) && (
           <Card className="border-none shadow-xl rounded-3xl overflow-hidden mb-6">
             <CardContent className="pt-8 pb-8 text-center">
@@ -123,36 +133,28 @@ function OrderContent({ id }: { id: string }) {
           </Card>
         )}
 
-        {/* Order Details */}
         <Card className="border-none shadow-lg rounded-3xl overflow-hidden mb-6">
           <CardContent className="pt-6">
             <div className="flex justify-between items-center mb-4">
               <span className="text-sm text-slate-500 font-bold">Orden</span>
               <span className="text-xs font-mono text-slate-400">#{id.substring(0, 8).toUpperCase()}</span>
             </div>
-
             {order.tableNumber && (
               <div className="flex justify-between items-center mb-4">
                 <span className="text-sm text-slate-500 font-bold">Mesa</span>
                 <Badge variant="secondary" className="font-bold">{order.tableNumber}</Badge>
               </div>
             )}
-
             <Separator className="my-4" />
-
             <div className="space-y-3">
               {order.items.map((item, i) => (
                 <div key={i} className="flex justify-between text-sm">
-                  <span className="text-slate-700">
-                    <span className="font-bold">{item.quantity}x</span> {item.name}
-                  </span>
+                  <span className="text-slate-700"><span className="font-bold">{item.quantity}x</span> {item.name}</span>
                   <span className="font-bold">Q{(item.price * item.quantity).toFixed(2)}</span>
                 </div>
               ))}
             </div>
-
             <Separator className="my-4" />
-
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-slate-500">Subtotal</span>
@@ -169,22 +171,15 @@ function OrderContent({ id }: { id: string }) {
             </div>
           </CardContent>
         </Card>
-
-        {order.customerName && (
-          <div className="text-center text-sm text-slate-400 font-medium">
-            Pedido por: {order.customerName}
-          </div>
-        )}
       </main>
     </div>
   );
 }
 
-export default function OrderPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+export default function OrderPage() {
   return (
     <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin h-8 w-8" /></div>}>
-      <OrderContent id={id} />
+      <OrderContent />
     </Suspense>
   );
 }

@@ -63,7 +63,7 @@ function CheckoutContent() {
 
       // Now redirect to payment
       clearCart();
-      router.push(`/order/${orderRef.id}?pay=true`);
+      router.push(`/order?id=${orderRef.id}&pay=true`);
     } catch (error: any) {
       toast({ variant: "destructive", title: "Error", description: error.message });
       setIsProcessing(false);
@@ -79,7 +79,7 @@ function CheckoutContent() {
             <h2 className="text-2xl font-black mb-4">Tu orden está vacía</h2>
             <p className="text-muted-foreground mb-6">Agrega productos del menú para continuar.</p>
             <Button asChild className="rounded-xl">
-              <Link href={vendorId ? `/vendors/${vendorId}?branch=${branchId}&table=${tableNumber}` : '/vendors'}>
+              <Link href={vendorId ? `/vendors/detail?id=${vendorId}&branch=${branchId}&table=${tableNumber}` : '/vendors'}>
                 Volver al Menú
               </Link>
             </Button>
@@ -94,7 +94,7 @@ function CheckoutContent() {
       <div className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b">
         <div className="container mx-auto px-4 h-16 flex items-center gap-4">
           <Button variant="ghost" size="icon" className="rounded-full" asChild>
-            <Link href={`/vendors/${vendorId}?branch=${branchId}&table=${tableNumber}`}>
+            <Link href={`/vendors/detail?id=${vendorId}&branch=${branchId}&table=${tableNumber}`}>
               <ArrowLeft className="h-5 w-5" />
             </Link>
           </Button>

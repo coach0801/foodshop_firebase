@@ -30,7 +30,7 @@ export function QRCodeGenerator({
 
   const getQRUrl = (table: number) => {
     const base = typeof window !== 'undefined' ? window.location.origin : '';
-    return `${base}/vendors/${vendorId}?branch=${branchId}&table=${table}`;
+    return `${base}/vendors/detail?id=${vendorId}&branch=${branchId}&table=${table}`;
   };
 
   const handlePrint = () => {

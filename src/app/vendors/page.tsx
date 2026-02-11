@@ -58,7 +58,7 @@ export default function VendorsPage() {
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {filteredVendors.map((vendor) => (
-              <Link key={vendor.id} href={`/vendors/${vendor.id}`}>
+              <Link key={vendor.id} href={`/vendors/detail?id=${vendor.id}`}>
                 <Card className="h-full overflow-hidden hover:shadow-lg transition-all border-none group">
                   <div className="relative h-48 w-full overflow-hidden bg-slate-100">
                     {vendor.logoUrl ? (
